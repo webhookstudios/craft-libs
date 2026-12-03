@@ -52,12 +52,20 @@ const SHAPE_IDS: usize = 0x10000;
 fn layout_id(l: SmartArtLayout) -> (&'static str, &'static str) {
     match l {
         SmartArtLayout::BasicList => ("urn:microsoft.com/office/officeart/2005/8/layout/default", "list"),
+        SmartArtLayout::VerticalList => ("urn:microsoft.com/office/officeart/2005/8/layout/vList2", "list"),
         SmartArtLayout::Process => ("urn:microsoft.com/office/officeart/2005/8/layout/process1", "process"),
+        SmartArtLayout::ChevronProcess => ("urn:microsoft.com/office/officeart/2005/8/layout/chevron1", "process"),
+        SmartArtLayout::Timeline => ("urn:microsoft.com/office/officeart/2005/8/layout/arrow4", "process"),
         SmartArtLayout::Cycle => ("urn:microsoft.com/office/officeart/2005/8/layout/cycle2", "cycle"),
+        SmartArtLayout::BlockCycle => ("urn:microsoft.com/office/officeart/2005/8/layout/cycle5", "cycle"),
         SmartArtLayout::Hierarchy => ("urn:microsoft.com/office/officeart/2005/8/layout/hierarchy1", "hierarchy"),
+        SmartArtLayout::HorizontalHierarchy => ("urn:microsoft.com/office/officeart/2005/8/layout/hierarchy3", "hierarchy"),
         SmartArtLayout::Pyramid => ("urn:microsoft.com/office/officeart/2005/8/layout/pyramid1", "pyramid"),
+        SmartArtLayout::InvertedPyramid => ("urn:microsoft.com/office/officeart/2005/8/layout/pyramid2", "pyramid"),
         SmartArtLayout::Radial => ("urn:microsoft.com/office/officeart/2005/8/layout/radial1", "cycle"),
+        SmartArtLayout::Target => ("urn:microsoft.com/office/officeart/2005/8/layout/target1", "relationship"),
         SmartArtLayout::Matrix => ("urn:microsoft.com/office/officeart/2005/8/layout/matrix3", "matrix"),
+        SmartArtLayout::TitledMatrix => ("urn:microsoft.com/office/officeart/2005/8/layout/matrix2", "matrix"),
         SmartArtLayout::Venn => ("urn:microsoft.com/office/officeart/2005/8/layout/venn1", "relationship"),
     }
 }
@@ -215,12 +223,20 @@ fn layout(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
     }
     match spec.layout {
         SmartArtLayout::BasicList => basic_list(spec, w, h),
+        SmartArtLayout::VerticalList => vertical_list(spec, w, h),
         SmartArtLayout::Process => process(spec, w, h),
+        SmartArtLayout::ChevronProcess => chevron_process(spec, w, h),
+        SmartArtLayout::Timeline => timeline(spec, w, h),
         SmartArtLayout::Cycle => cycle(spec, w, h),
+        SmartArtLayout::BlockCycle => block_cycle(spec, w, h),
         SmartArtLayout::Hierarchy => hierarchy(spec, w, h),
+        SmartArtLayout::HorizontalHierarchy => horizontal_hierarchy(spec, w, h),
         SmartArtLayout::Pyramid => pyramid(spec, w, h),
+        SmartArtLayout::InvertedPyramid => inverted_pyramid(spec, w, h),
         SmartArtLayout::Radial => radial(spec, w, h),
+        SmartArtLayout::Target => target(spec, w, h),
         SmartArtLayout::Matrix => matrix(spec, w, h),
+        SmartArtLayout::TitledMatrix => titled_matrix(spec, w, h),
         SmartArtLayout::Venn => venn(spec, w, h),
     }
 }
@@ -484,6 +500,302 @@ fn matrix(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
         let b = [x0 + c as f32 * cell + gap / 2.0, y0 + r as f32 * cell + gap / 2.0, cell - gap, cell - gap];
         out.push(Sh::node("roundRect", b, spec.colors.accent(k)).item(spec, i).with_text(paras(spec, i, true)).text_box(inset(b, 0.1)));
     }
+    out
+}
+
+/// Full-width rounded rows stacked vertically.
+fn vertical_list(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let tops = tops(spec);
+    let n = tops.len().max(1);
+    let slot = h / n as f32;
+    let gap = (slot * 0.14).min(10.0);
+    let bh = ((h - gap * (n - 1) as f32) / n as f32).max(1.0);
+    let bw = (w * 0.94).min(h * 3.0).max(2.0).min(w);
+    let x0 = (w - bw) / 2.0;
+    let mut out = Vec::with_capacity(n);
+    for (k, &i) in tops.iter().enumerate() {
+        let b = [x0, k as f32 * (bh + gap), bw, bh];
+        out.push(Sh::node("roundRect", b, spec.colors.accent(k)).item(spec, i).with_text(paras(spec, i, true)));
+    }
+    out
+}
+
+/// Steps left to right as interlocking chevron arrows.
+fn chevron_process(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let tops = tops(spec);
+    let n = tops.len().max(1);
+    let gap = (w / n as f32 * 0.05).min(6.0);
+    let nw = ((w - gap * (n - 1) as f32) / n as f32).max(2.0);
+    let nh = (nw * 0.72).min(h * 0.86).max(2.0);
+    let y = (h - nh) / 2.0;
+    let indent = (nw.min(nh) * 0.5).min(nw * 0.42);
+    let mut out = Vec::with_capacity(n);
+    for (k, &i) in tops.iter().enumerate() {
+        let x = k as f32 * (nw + gap);
+        let b = [x, y, nw, nh];
+        let prst = if k == 0 && n > 1 { "homePlate" } else { "chevron" };
+        let left_ins = if prst == "chevron" { indent * 0.75 } else { nw * 0.06 };
+        let right_ins = indent * 0.75;
+        let tw = (nw - left_ins - right_ins).max(2.0);
+        let tb = [x + left_ins, y + nh * 0.1, tw, nh * 0.8];
+        out.push(Sh::node(prst, b, spec.colors.accent(k)).item(spec, i).with_text(paras(spec, i, true)).text_box(tb));
+    }
+    out
+}
+
+/// Milestones alternating above and below a horizontal timeline bar.
+fn timeline(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let tops = tops(spec);
+    let n = tops.len().max(1);
+    let cy = h / 2.0;
+    let bar_h = (h * 0.1).clamp(3.0, 14.0).min(h * 0.25);
+    let mut bar = Sh::node("rightArrow", [0.0, cy - bar_h / 2.0, w, bar_h], spec.colors.accent(0));
+    bar.fill = Paint::Accent(spec.colors.accent(0), Some(55_000));
+    bar.line = Paint::None;
+    let mut out = vec![bar];
+    let slot = w / n as f32;
+    let cw = (slot * 0.88).min(w * 0.42).max(2.0);
+    let avail_half = (cy - bar_h * 0.75).max(2.0);
+    let ch = (avail_half * 0.78).max(2.0);
+    let dot_d = (bar_h * 1.15).min(slot * 0.4).min(h * 0.25).max(2.0);
+    for (k, &i) in tops.iter().enumerate() {
+        let cx = (k as f32 + 0.5) * slot;
+        let bx = (cx - cw / 2.0).clamp(0.0, (w - cw).max(0.0));
+        let above = k % 2 == 0;
+        let by = if above { (cy - bar_h * 0.7 - ch).max(0.0) } else { (cy + bar_h * 0.7).min((h - ch).max(0.0)) };
+        let stem_end = if above { by + ch } else { by };
+        out.push(Sh::line(cx, cy, cx, stem_end, spec.colors.accent(k)).item(spec, i));
+        let dot = [cx - dot_d / 2.0, cy - dot_d / 2.0, dot_d, dot_d];
+        out.push(Sh::node("ellipse", dot, spec.colors.accent(k)).item(spec, i));
+        let b = [bx, by, cw, ch];
+        out.push(Sh::node("roundRect", b, spec.colors.accent(k)).item(spec, i).with_text(paras(spec, i, true)));
+    }
+    out
+}
+
+/// Rounded blocks placed around a circle, with arrows between them.
+fn block_cycle(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let tops = tops(spec);
+    let n = tops.len().max(1);
+    let m = w.min(h);
+    let (cx, cy) = (w / 2.0, h / 2.0);
+    let step = (std::f32::consts::PI / n as f32).sin();
+    let mut d = m * 0.3;
+    for _ in 0..4 {
+        let r = (m - d) / 2.0;
+        d = if n == 1 { m * 0.5 } else { (m * 0.3).min(2.0 * r * step * 0.65) };
+    }
+    let bw = d.min(w * 0.45).max(2.0);
+    let bh = (d * 0.78).min(h * 0.45).max(2.0);
+    let rx = ((w - bw) / 2.0).min((m - d) / 2.0).max(0.0);
+    let ry = ((h - bh) / 2.0).min((m - d) / 2.0).max(0.0);
+    let r = (m - d) / 2.0;
+    let mut out = Vec::new();
+    if n > 1 {
+        let chord = 2.0 * r * step;
+        let len = (chord - d) * 0.55;
+        if len > 2.0 {
+            let thick = (len * 0.55).min(d * 0.22);
+            for k in 0..n {
+                let mid = angle(k, n) + 180.0 / n as f32;
+                let (s, c) = mid.to_radians().sin_cos();
+                let (x, y) = (cx + rx * c, cy + ry * s);
+                let mut a = Sh::node("rightArrow", [x - len / 2.0, y - thick / 2.0, len, thick], spec.colors.accent(k));
+                a.rot = (mid + 90.0).rem_euclid(360.0);
+                a.fill = Paint::Accent(spec.colors.accent(k), Some(60_000));
+                a.line = Paint::None;
+                if let Some(&i) = tops.get(k) {
+                    a.recolor(spec, i);
+                }
+                out.push(a);
+            }
+        }
+    }
+    for (k, &i) in tops.iter().enumerate() {
+        let (x, y) = if n == 1 {
+            (cx, cy)
+        } else {
+            let (s, c) = angle(k, n).to_radians().sin_cos();
+            (cx + rx * c, cy + ry * s)
+        };
+        let b = [x - bw / 2.0, y - bh / 2.0, bw, bh];
+        out.push(Sh::node("roundRect", b, spec.colors.accent(k)).item(spec, i).with_text(paras(spec, i, true)));
+    }
+    out
+}
+
+/// A horizontal tree: root(s) on the left, deeper levels stacked rightward with elbow lines.
+fn horizontal_hierarchy(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let n = spec.items.len();
+    let parents = spec.parents();
+    let mut kids: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut roots = Vec::new();
+    for (i, p) in parents.iter().enumerate() {
+        match p.and_then(|p| kids.get_mut(p)) {
+            Some(k) => k.push(i),
+            None => roots.push(i),
+        }
+    }
+    let mut leaves = vec![1usize; n];
+    for i in (0..n).rev() {
+        let sum: usize = kids.get(i).map_or(0, |k| k.iter().map(|&c| leaves.get(c).copied().unwrap_or(1)).sum());
+        if sum > 0
+            && let Some(l) = leaves.get_mut(i)
+        {
+            *l = sum;
+        }
+    }
+    let depth = spec.items.iter().map(|it| usize::from(it.level)).max().unwrap_or(0) + 1;
+    let total: usize = roots.iter().map(|&r| leaves.get(r).copied().unwrap_or(1)).sum::<usize>().max(1);
+    let cw = w / depth as f32;
+    let uh = h / total as f32;
+    let nw = (cw * 0.76).max(2.0);
+    let nh = (uh * 0.78).min(nw * 0.75).max(2.0);
+    let mut start = vec![0.0f32; n];
+    let mut at = 0.0;
+    for &r in &roots {
+        if let Some(s) = start.get_mut(r) {
+            *s = at;
+        }
+        at += leaves.get(r).copied().unwrap_or(1) as f32 * uh;
+    }
+    for i in 0..n {
+        let mut at = start.get(i).copied().unwrap_or(0.0);
+        for &k in kids.get(i).map(Vec::as_slice).unwrap_or(&[]) {
+            if let Some(s) = start.get_mut(k) {
+                *s = at;
+            }
+            at += leaves.get(k).copied().unwrap_or(1) as f32 * uh;
+        }
+    }
+    let left = |i: usize| spec.items.get(i).map_or(0.0, |it| f32::from(it.level) * cw + (cw - nw) / 2.0);
+    let cy = |i: usize| start.get(i).copied().unwrap_or(0.0) + leaves.get(i).copied().unwrap_or(1) as f32 * uh / 2.0;
+    let mut out = Vec::new();
+    for i in 0..n {
+        let Some(ks) = kids.get(i).filter(|k| !k.is_empty()) else { continue };
+        let accent = spec.colors.accent(i);
+        let (pr, py) = (left(i) + nw, cy(i));
+        let cl = ks.first().map_or(pr, |&k| left(k));
+        let mid = (pr + cl) / 2.0;
+        out.push(Sh::line(pr, py, mid, py, accent).item(spec, i));
+        let ys: Vec<f32> = ks.iter().map(|&k| cy(k)).collect();
+        let (lo, hi) = ys.iter().fold((py, py), |(lo, hi), &y| (lo.min(y), hi.max(y)));
+        if hi - lo > 0.5 {
+            out.push(Sh::line(mid, lo, mid, hi, accent).item(spec, i));
+        }
+        for y in ys {
+            out.push(Sh::line(mid, y, cl, y, accent).item(spec, i));
+        }
+    }
+    for i in 0..n {
+        let b = [left(i), cy(i) - nh / 2.0, nw, nh];
+        out.push(Sh::node("roundRect", b, spec.colors.accent(i)).item(spec, i).with_text(paras(spec, i, false)));
+    }
+    out
+}
+
+/// Inverted pyramid: widest at the top, narrowing to an inverted triangle at the bottom.
+fn inverted_pyramid(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let tops = tops(spec);
+    let n = tops.len().max(1);
+    let nf = n as f32;
+    let tw = w.min(h * 1.3);
+    let x0 = (w - tw) / 2.0;
+    let bh = h / nf;
+    let mut out = Vec::with_capacity(n);
+    for (k, &i) in tops.iter().enumerate() {
+        let (top_w, bot_w) = (tw * (n - k) as f32 / nf, tw * (n - k - 1) as f32 / nf);
+        let b = [x0 + (tw - top_w) / 2.0, k as f32 * bh, top_w, bh];
+        let accent = spec.colors.accent(k);
+        let mut sh = if k + 1 == n {
+            let tb = [b[0] + top_w * 0.22, b[1] + bh * 0.04, top_w * 0.56, bh * 0.56];
+            Sh::node("triangle", b, accent).text_box(tb)
+        } else {
+            let inset_x = (top_w - bot_w) / 2.0;
+            let ss = top_w.min(bh).max(0.01);
+            let mut s = Sh::node("trapezoid", b, accent);
+            s.adj = Some((inset_x / ss * 100_000.0).round().clamp(0.0, 10_000_000.0) as i64);
+            let mid_w = (top_w + bot_w) / 2.0 * 0.8;
+            s.text_box([w / 2.0 - mid_w / 2.0, b[1] + bh * 0.08, mid_w, bh * 0.84])
+        };
+        sh.rot = 180.0;
+        out.push(sh.item(spec, i).with_text(paras(spec, i, true)));
+    }
+    out
+}
+
+/// Concentric target rings on the left with stacked label cards on the right.
+fn target(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let tops = tops(spec);
+    let n = tops.len().max(1);
+    let max_d = h.min(w * 0.5).max(4.0);
+    let (cx, cy) = (max_d / 2.0, h / 2.0);
+    let gap = (w * 0.04).clamp(4.0, 18.0);
+    let card_x = (max_d + gap).min(w * 0.65);
+    let card_w = (w - card_x).max(4.0);
+    let card_gap = (h / n as f32 * 0.14).min(8.0);
+    let card_h = ((h - card_gap * (n - 1) as f32) / n as f32).max(2.0);
+    let mut out = Vec::with_capacity(n * 3);
+    // Outermost ring first so each inner ring rests cleanly on top.
+    for (k, &i) in tops.iter().enumerate().rev() {
+        let d = max_d * (k + 1) as f32 / n as f32;
+        let b = [cx - d / 2.0, cy - d / 2.0, d, d];
+        out.push(Sh::node("ellipse", b, spec.colors.accent(k)).item(spec, i));
+    }
+    for (k, &i) in tops.iter().enumerate() {
+        let r = max_d * (k + 1) as f32 / (2.0 * n as f32);
+        let ring_mid_x = if k == 0 { cx } else { cx + r * (1.0 - 0.5 / (k + 1) as f32) };
+        let card_y = k as f32 * (card_h + card_gap);
+        let card_cy = card_y + card_h / 2.0;
+        out.push(Sh::line(ring_mid_x, card_cy, card_x, card_cy, spec.colors.accent(k)).item(spec, i));
+        let b = [card_x, card_y, card_w, card_h];
+        out.push(Sh::node("roundRect", b, spec.colors.accent(k)).item(spec, i).with_text(paras(spec, i, true)));
+    }
+    out
+}
+
+/// A central hub card surrounded by quadrant cards.
+fn titled_matrix(spec: &SmartArtSpec, w: f32, h: f32) -> Vec<Sh> {
+    let parents = spec.parents();
+    let spokes: Vec<usize> = (1..spec.items.len()).filter(|&i| matches!(parents.get(i), Some(Some(0)) | Some(None))).collect();
+    if spokes.is_empty() {
+        let b = [w * 0.15, h * 0.15, w * 0.7, h * 0.7];
+        return vec![Sh::node("roundRect", b, spec.colors.accent(0)).item(spec, 0).with_text(paras(spec, 0, false))];
+    }
+    let n = spokes.len();
+    let cols = (1..=n).find(|c| c * c >= n).unwrap_or(n).max(1);
+    let rows = n.div_ceil(cols);
+    let cell_w = w / cols as f32;
+    let cell_h = h / rows as f32;
+    let gap = cell_w.min(cell_h) * 0.04;
+    let cw = (w * 0.34).min(w * 0.46).max(4.0);
+    let ch = (h * 0.3).min(h * 0.44).max(4.0);
+    let mut out = Vec::with_capacity(n + 1);
+    for (k, &i) in spokes.iter().enumerate() {
+        let (r, c) = (k / cols, k % cols);
+        let b = [c as f32 * cell_w + gap / 2.0, r as f32 * cell_h + gap / 2.0, (cell_w - gap).max(2.0), (cell_h - gap).max(2.0)];
+        // Nudge quadrant text away from the central title hub when sitting around a 2x2 center.
+        let mut tb = inset(b, 0.08);
+        if cols == 2 && rows == 2 {
+            let push_x = cw * 0.18;
+            let push_y = ch * 0.18;
+            if c == 0 {
+                tb[2] = (tb[2] - push_x).max(2.0);
+            } else {
+                tb[0] += push_x;
+                tb[2] = (tb[2] - push_x).max(2.0);
+            }
+            if r == 0 {
+                tb[3] = (tb[3] - push_y).max(2.0);
+            } else {
+                tb[1] += push_y;
+                tb[3] = (tb[3] - push_y).max(2.0);
+            }
+        }
+        out.push(Sh::node("roundRect", b, spec.colors.accent(k + 1)).item(spec, i).with_text(paras(spec, i, true)).text_box(tb));
+    }
+    let hub = [w / 2.0 - cw / 2.0, h / 2.0 - ch / 2.0, cw, ch];
+    out.push(Sh::node("roundRect", hub, spec.colors.accent(0)).item(spec, 0).with_text(paras(spec, 0, false)));
     out
 }
 
@@ -916,21 +1228,34 @@ pub fn layout_xml(l: SmartArtLayout) -> String {
     w.empty("dgm:cat", &[("type", cat), ("pri", "1000")]);
     w.close("dgm:catLst");
     let (alg, params): (&str, &[(&str, &str)]) = match l {
-        SmartArtLayout::BasicList | SmartArtLayout::Matrix => ("snake", &[("grDir", "tL"), ("flowDir", "row"), ("contDir", "sameDir")]),
-        SmartArtLayout::Process => ("lin", &[("linDir", "fromL"), ("nodeVertAlign", "mid")]),
-        SmartArtLayout::Cycle | SmartArtLayout::Venn => ("cycle", &[("stAng", "0"), ("spanAng", "360")]),
-        SmartArtLayout::Radial => ("cycle", &[("stAng", "0"), ("spanAng", "360"), ("ctrShpMap", "fNode")]),
-        SmartArtLayout::Hierarchy => ("hierChild", &[("linDir", "fromL"), ("chAlign", "t")]),
-        SmartArtLayout::Pyramid => ("pyra", &[("linDir", "fromT")]),
+        SmartArtLayout::BasicList | SmartArtLayout::Matrix | SmartArtLayout::TitledMatrix => {
+            ("snake", &[("grDir", "tL"), ("flowDir", "row"), ("contDir", "sameDir")])
+        }
+        SmartArtLayout::VerticalList => ("lin", &[("linDir", "fromT")]),
+        SmartArtLayout::Process | SmartArtLayout::ChevronProcess | SmartArtLayout::Timeline => {
+            ("lin", &[("linDir", "fromL"), ("nodeVertAlign", "mid")])
+        }
+        SmartArtLayout::Cycle | SmartArtLayout::BlockCycle | SmartArtLayout::Venn => ("cycle", &[("stAng", "0"), ("spanAng", "360")]),
+        SmartArtLayout::Radial | SmartArtLayout::Target => ("cycle", &[("stAng", "0"), ("spanAng", "360"), ("ctrShpMap", "fNode")]),
+        SmartArtLayout::Hierarchy | SmartArtLayout::HorizontalHierarchy => ("hierChild", &[("linDir", "fromL"), ("chAlign", "t")]),
+        SmartArtLayout::Pyramid | SmartArtLayout::InvertedPyramid => ("pyra", &[("linDir", "fromT")]),
     };
     let shape = match l {
         SmartArtLayout::BasicList => "rect",
-        SmartArtLayout::Process | SmartArtLayout::Hierarchy | SmartArtLayout::Matrix => "roundRect",
-        SmartArtLayout::Cycle | SmartArtLayout::Radial | SmartArtLayout::Venn => "ellipse",
-        SmartArtLayout::Pyramid => "trapezoid",
+        SmartArtLayout::ChevronProcess => "chevron",
+        SmartArtLayout::VerticalList
+        | SmartArtLayout::Timeline
+        | SmartArtLayout::Process
+        | SmartArtLayout::BlockCycle
+        | SmartArtLayout::Hierarchy
+        | SmartArtLayout::HorizontalHierarchy
+        | SmartArtLayout::Matrix
+        | SmartArtLayout::TitledMatrix => "roundRect",
+        SmartArtLayout::Cycle | SmartArtLayout::Radial | SmartArtLayout::Target | SmartArtLayout::Venn => "ellipse",
+        SmartArtLayout::Pyramid | SmartArtLayout::InvertedPyramid => "trapezoid",
     };
     layout_node(&mut w, LayoutNode { name: "diagram", style: None, alg, params, shape: None, pres_of: &[] }, |w| match l {
-        SmartArtLayout::Hierarchy => {
+        SmartArtLayout::Hierarchy | SmartArtLayout::HorizontalHierarchy => {
             w.open("dgm:forEach", &[("name", "branches"), ("axis", "ch"), ("ptType", "node")]);
             layout_node(w, LayoutNode { name: "branch", style: None, alg: "hierRoot", params: &[], shape: None, pres_of: &[] }, |w| {
                 layout_node(
@@ -962,7 +1287,7 @@ pub fn layout_xml(l: SmartArtLayout) -> String {
             });
             w.close("dgm:forEach");
         }
-        SmartArtLayout::Radial => {
+        SmartArtLayout::Radial | SmartArtLayout::TitledMatrix => {
             w.open("dgm:forEach", &[("name", "middle"), ("axis", "ch"), ("ptType", "node"), ("cnt", "1")]);
             layout_node(
                 w,
@@ -983,7 +1308,7 @@ pub fn layout_xml(l: SmartArtLayout) -> String {
             w.open("dgm:forEach", &[("name", "items"), ("axis", "ch"), ("ptType", "node")]);
             let style = if l == SmartArtLayout::Venn { "venn" } else { "node1" };
             layout_node(w, LayoutNode { name: "item", style: Some(style), alg: "tx", params: &[], shape: Some(shape), pres_of: ITEM_TEXT }, |_| {});
-            if matches!(l, SmartArtLayout::Process | SmartArtLayout::Cycle) {
+            if matches!(l, SmartArtLayout::Process | SmartArtLayout::Cycle | SmartArtLayout::BlockCycle) {
                 w.open("dgm:forEach", &[("name", "arrows"), ("axis", "followSib"), ("ptType", "sibTrans"), ("cnt", "1")]);
                 layout_node(
                     w,

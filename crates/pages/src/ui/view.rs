@@ -460,17 +460,6 @@ impl<'a> PageView<'a> {
         let spacing = PageMetrics::new().show_at(ui, Rect::from_min_size(rect.min, Vec2::ZERO)).spacing;
         let count = source.page_count();
         let sizes: Vec<Size> = (0..count).map(|page| source.page_size(page)).collect();
-        let viewport = Size::new(f64::from(rect.width()), f64::from(rect.height()));
-        let start = state.clone();
-        let build = Geometry { sizes: &sizes, viewport, options, spacing, bodies, cache: RefCell::new(None) };
-        let geo = build.of(&start);
-        let frame = Frame::of(&geo);
-        let given = frame.view(rect, start.offset, geo.scale / SCREEN_POINTS_PER_POINT);
-        let mut navigation = navigation;
-        navigation.overscroll = !start.continuous;
-        // The app's page geometry, in page points, placed where its page shows in this pass's layout.
-        let regions: Vec<ToolRegion> = tool_regions.iter().filter_map(|region| placed_region(region, &geo, &frame)).collect();
-        let mut canvas = Canvas::new(label.clone()).view(given).navigation(navigation).keys_to_body(true).tool_regions(regions);
         // With rulers the canvas shows inside the strips, so its view lies inside them. Its body is clipped to its view
         // (`ContainerProps::scroll_owner`), so the app's body runs with the clip opened over the strips again, where
         // its `PageRulers` show. The canvas's own `with_rulers` would show the general rulers there instead.
@@ -481,6 +470,17 @@ impl<'a> PageView<'a> {
         } else {
             (rect, None)
         };
+        let viewport = Size::new(f64::from(canvas_rect.width()), f64::from(canvas_rect.height()));
+        let start = state.clone();
+        let build = Geometry { sizes: &sizes, viewport, options, spacing, bodies, cache: RefCell::new(None) };
+        let geo = build.of(&start);
+        let frame = Frame::of(&geo);
+        let given = frame.view(canvas_rect, start.offset, geo.scale / SCREEN_POINTS_PER_POINT);
+        let mut navigation = navigation;
+        navigation.overscroll = !start.continuous;
+        // The app's page geometry, in page points, placed where its page shows in this pass's layout.
+        let regions: Vec<ToolRegion> = tool_regions.iter().filter_map(|region| placed_region(region, &geo, &frame)).collect();
+        let mut canvas = Canvas::new(label.clone()).view(given).navigation(navigation).keys_to_body(true).tool_regions(regions);
         if let Some(purpose) = editor {
             canvas = canvas.editor(purpose);
         }
@@ -493,7 +493,7 @@ impl<'a> PageView<'a> {
         let mut held = Held::new(Bind::bound(state));
         let mut seen: Option<Seen> = None;
         let mut canvas_body = |ui: &mut Ui, cx: &mut BodyCx<'_>| {
-            let next = run_pass(ui, cx, &mut held, &Inputs { source, describer, build: &build, rect, given, paper, reach })?;
+            let next = run_pass(ui, cx, &mut held, &Inputs { source, describer, build: &build, rect: canvas_rect, given, paper, reach })?;
             let pass = tool_pass(&cx.env);
             let body_rect = match strips_clip {
                 Some(clip) => {
@@ -811,6 +811,20 @@ fn run_pass(ui: &mut Ui, cx: &mut BodyCx<'_>, held: &mut Held<'_, PageViewState>
             _ => geo.doc.y0,
         };
     }
+    let (xs, ys) = (offset_range(geo.doc.x0, geo.doc.x1, vw), offset_range(geo.doc.y0, geo.doc.y1, vh));
+    let clamped_offset = (want.0.clamp(xs.0, xs.1), want.1.clamp(ys.0, ys.1));
+    let (drawn, drawn_frame, shown) = if !zooming
+        && !space.easing()
+        && (turn.is_some() || went || (want.0 - clamped_offset.0).abs() > OFFSET_EPSILON || (want.1 - clamped_offset.1).abs() > OFFSET_EPSILON)
+    {
+        let frame = Frame::of(&geo);
+        let mut view = frame.view(rect, clamped_offset, geo.scale / SCREEN_POINTS_PER_POINT);
+        view.rect = target.rect;
+        let view = if shown == target { view } else { pixel_aligned(view, ui.ctx().pixels_per_point()) };
+        (Arc::clone(&geo), frame, view)
+    } else {
+        (drawn, drawn_frame, shown)
+    };
 
     // The pasteboard, the pictures and the scroll bars are drawn through the view the canvas shows; a zoom still
     // under way draws the layout the view was made for, scaled.

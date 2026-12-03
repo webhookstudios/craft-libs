@@ -858,3 +858,56 @@ fn a_tool_region_on_page_one_takes_a_press_over_a_canvas_control_there() {
     assert_eq!(tool.borrow().presses, 1, "a press in the region is the tool's");
     assert_eq!(crop.borrow().as_ref().map(|frame| frame.rect), Some(start), "the corner under the region does not move");
 }
+
+#[trial]
+fn scrolling_past_top_or_bottom_with_rulers_does_not_shake() {
+    for continuous in [true, false] {
+        let state = Rc::new(RefCell::new(state_with(|s| {
+            s.continuous = continuous;
+            s.fit = Fit::None;
+            s.zoom = 1.0;
+        })));
+        let page0_y = Rc::new(Cell::new(0.0_f32));
+        let (kept, seen_y) = (Rc::clone(&state), Rc::clone(&page0_y));
+        let pages = DemoPages::new(4);
+        let mut fixture = Fixture::new(move |ui| {
+            let mut now = kept.borrow().clone();
+            let out = PageView::new("Pages", &pages, &mut now, PAPER).options(LayoutOptions::WORD).rulers(true).show(ui, |_, _| ());
+            if let Some(p) = out.pages.first() {
+                seen_y.set(p.rect.min.y);
+            }
+            *kept.borrow_mut() = now;
+        });
+        fixture.room(vec2(900.0, 600.0));
+        fixture.settle();
+        let top_y = page0_y.get();
+        let wheel_at = pos2(450.0, 300.0);
+        fixture.frame(vec![pointer::moved(wheel_at)]);
+        for _ in 0..3 {
+            fixture.frame(vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: vec2(0.0, 3.0),
+                modifiers: Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+            }]);
+            assert!((page0_y.get() - top_y).abs() < 0.5, "continuous={continuous}: top overscroll shook from {top_y} to {}", page0_y.get());
+        }
+        // Jump to bottom edge and wheel down repeatedly.
+        if continuous {
+            state.borrow_mut().offset.1 = 1.0e9;
+            fixture.settle();
+            let bot_y = page0_y.get();
+            for _ in 0..3 {
+                fixture.frame(vec![egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Line,
+                    delta: vec2(0.0, -3.0),
+                    modifiers: Modifiers::NONE,
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Unknown,
+                }]);
+                assert!((page0_y.get() - bot_y).abs() < 0.5, "continuous={continuous}: bottom overscroll shook from {bot_y} to {}", page0_y.get());
+            }
+        }
+    }
+}

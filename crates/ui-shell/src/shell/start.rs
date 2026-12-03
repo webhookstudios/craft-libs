@@ -198,6 +198,9 @@ pub struct StartScreen<'a> {
     /// The text of the link that fires [`StartAction::MoreTemplates`].
     #[prop(into)]
     more_templates: Option<Label>,
+    /// Whether the New and Open buttons are shown (`true` by default; `false` when the caller draws its own).
+    #[prop]
+    show_actions: bool,
 }
 
 /// A link on the start screen's rail.
@@ -251,6 +254,7 @@ impl<'a> StartScreen<'a> {
             layout: StartLayout::default(),
             title: None,
             more_templates: None,
+            show_actions: true,
         }
     }
 
@@ -370,8 +374,22 @@ pub(super) fn read_events<K: Clone, E>(events: Vec<CollectionEvent<K, E>>, lead:
 impl StartScreen<'_> {
     /// Shows the page across the available room and reports what the user did.
     pub fn show(self, ui: &mut Ui) -> StartOutput {
-        let StartScreen { view, sort, recent, pinned, templates, max_recent, now, thumbnails, links, drop_hint, layout, title, more_templates } =
-            self;
+        let StartScreen {
+            view,
+            sort,
+            recent,
+            pinned,
+            templates,
+            max_recent,
+            now,
+            thumbnails,
+            links,
+            drop_hint,
+            layout,
+            title,
+            more_templates,
+            show_actions,
+        } = self;
         let env = Env::of(ui);
         let collator = env.collator();
         let words = env.words::<ShellWords>();
@@ -386,15 +404,17 @@ impl StartScreen<'_> {
 
         let rail_stack = || Stack::new().gap(Gap::Tight).pad(Pad::Regular).label(words.start_links.clone());
         let rail_body = |ui: &mut Ui| {
-            new_and_open(&page, ui);
-            let _ = Divider::horizontal().show(ui);
+            if show_actions {
+                new_and_open(&page, ui);
+                let _ = Divider::horizontal().show(ui);
+            }
             link_items(ui, links);
         };
         let page_stack = || Stack::new().gap(Gap::Section).pad(Pad::Regular).fill_width();
         // `beside` is whether the rail stands beside the page; without it New and Open lead the page and the links follow
         // the sections.
         let page_body = |ui: &mut Ui, cx: &mut BodyCx<'_>, beside: bool| {
-            if !beside {
+            if !beside && show_actions {
                 let _ = Row::new().gap(Gap::Tight).show(ui, |ui, _| new_and_open(&page, ui));
             }
             if layout == StartLayout::Greeting {
