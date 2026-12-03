@@ -181,15 +181,12 @@ impl<'a> CommentBalloons<'a> {
         } else {
             pages.iter().map(|page| page.rect.right()).fold(f32::NEG_INFINITY, f32::max) + gap
         };
-        // A card always lies whole inside the room: without room beside the pages it floats over their edge, so
-        // its text is never cut off by the room's clip.
-        let x_of = |page: &PlacedPage| {
-            let preferred = match place {
-                BalloonPlace::Column => column,
-                BalloonPlace::Floating if rtl => page.rect.left() - gap - width,
-                BalloonPlace::Floating => page.rect.right() + gap,
-            };
-            preferred.min(room.right() - width).max(room.left())
+        // Keep balloons strictly in the margin column beside their page so they never obscure the page or scrollbars;
+        // the caller extends horizontal scroll bounds to reach them.
+        let x_of = |page: &PlacedPage| match place {
+            BalloonPlace::Column => column,
+            BalloonPlace::Floating if rtl => page.rect.left() - gap - width,
+            BalloonPlace::Floating => page.rect.right() + gap,
         };
 
         let count = order.len();
