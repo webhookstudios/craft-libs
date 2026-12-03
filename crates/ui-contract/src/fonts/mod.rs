@@ -24,7 +24,7 @@ pub use craft_fonts_build::{EmbeddedFace, ServedFace};
 pub use language::{I18nScripts, LanguageScripts};
 pub use served::loader::{FetchDone, FetchWake, FontFetcher};
 pub use served::loading;
-pub use stack::{CjkRows, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
+pub use stack::{CjkRows, DISPLAY, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 pub(crate) use stack::{StackFacts, stack_facts};
 
 use crate::runtime::egui::fonts as egui_fonts;

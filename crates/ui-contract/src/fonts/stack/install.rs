@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use egui::{Context, FontFamily, FontProvider};
 
-use super::{SEMIBOLD, Stack, SystemFonts};
+use super::{DISPLAY, SEMIBOLD, Stack, SystemFonts};
 use crate::fonts::faces::{Installed, on_baseline};
 use crate::fonts::served::loader;
 use crate::fonts::system::installed_system_font_provider;
@@ -23,6 +23,8 @@ struct State {
     system_ui: bool,
     /// Whether that stack has the semibold family.
     semibold: bool,
+    /// Whether that stack has the display family.
+    display: bool,
     /// The line height per point of text of the face that leads the proportional family, measured at install.
     line_ratio: f32,
     /// The provider that serves the stack's faces after the system fonts, swapped in place by every install.
@@ -43,13 +45,20 @@ pub(crate) struct StackFacts {
     pub system_ui: bool,
     /// Whether the semibold family exists.
     pub semibold: bool,
+    /// Whether the display family exists.
+    pub display: bool,
     /// The line height per point of text of the face that leads the proportional family; 0 before a stack installs.
     pub line_ratio: f32,
 }
 
 /// The facts of the stack last installed in `ctx`.
 pub(crate) fn stack_facts(ctx: &Context) -> StackFacts {
-    memory::with::<State, _>(ctx, |state| StackFacts { system_ui: state.system_ui, semibold: state.semibold, line_ratio: state.line_ratio })
+    memory::with::<State, _>(ctx, |state| StackFacts {
+        system_ui: state.system_ui,
+        semibold: state.semibold,
+        display: state.display,
+        line_ratio: state.line_ratio,
+    })
 }
 
 /// Installs the stack kept for `ctx` once the OS face has resolved: the first pass after it resolves.
@@ -99,12 +108,14 @@ impl Stack {
         load(ctx, self.checked_definitions());
         let system_ui = self.has_system_ui();
         let semibold = self.definitions.families.contains_key(&FontFamily::Name(SEMIBOLD.into()));
+        let display = self.definitions.families.contains_key(&FontFamily::Name(DISPLAY.into()));
         let line_ratio = self.probe(false).row_height(&FontRef::proportional(), LINE_PROBE_SIZE) / LINE_PROBE_SIZE;
         let (system, start_index) = self.context_lookup();
         let (installed, added, replaced) = memory::with::<State, _>(ctx, |state| {
             let replaced = state.pending.take();
             state.system_ui = system_ui;
             state.semibold = semibold;
+            state.display = display;
             state.line_ratio = line_ratio;
             state.pending = self.system_ui_pending.then(|| self.clone());
             match &state.installed {

@@ -1,6 +1,6 @@
 //! `UiTokens`: the runtime's egui-ready view of one resolved token set.
 
-use crate::fonts::{SEMIBOLD, StackFacts};
+use crate::fonts::{DISPLAY, SEMIBOLD, StackFacts};
 use crate::primitives::IconSet;
 use craft_theme::{AppId, AppSizes, Appearance, Contrast, GroupValues, IconPackId, Size, ThemeDef, Tokens, TypeRole, resolve_sized};
 use egui::{CornerRadius, FontFamily, FontId};
@@ -122,6 +122,15 @@ impl UiTokens {
                     FontFamily::Proportional
                 }
             }
+            craft_theme::FontSlot::Display => {
+                if facts.display {
+                    FontFamily::Name(DISPLAY.into())
+                } else if facts.semibold {
+                    FontFamily::Name(SEMIBOLD.into())
+                } else {
+                    FontFamily::Proportional
+                }
+            }
         };
         FontId::new(style.size, family)
     }
@@ -130,7 +139,7 @@ impl UiTokens {
     /// the font stack of `facts`. `None` for mono runs and for the suite's faces, which keep their default.
     pub(crate) fn optical_size(&self, facts: StackFacts, role: TypeRole, mono: bool) -> Option<f32> {
         let style = if mono { self.typography.mono } else { self.typography.get(role) };
-        (style.font != craft_theme::FontSlot::Mono && facts.system_ui).then_some(style.size)
+        (!matches!(style.font, craft_theme::FontSlot::Mono | craft_theme::FontSlot::Display) && facts.system_ui).then_some(style.size)
     }
 
     /// `px` as a corner radius, the same at every corner. A radius above 255 clamps; egui clamps a corner to half the shape.

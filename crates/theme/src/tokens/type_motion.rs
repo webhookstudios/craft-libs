@@ -12,6 +12,8 @@ pub enum FontSlot {
     UiSemibold,
     /// The monospace face.
     Mono,
+    /// The display face (brand titles, start screen heading).
+    Display,
 }
 
 /// Size, line height and font of one type role.

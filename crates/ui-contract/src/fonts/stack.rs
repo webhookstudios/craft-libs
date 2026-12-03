@@ -62,6 +62,10 @@ use super::system::ui_face;
 /// proportional family.
 pub const SEMIBOLD: &str = "semibold";
 
+/// The family [`crate::style`] draws [`craft_theme::FontSlot::Display`] roles with when registered; without it,
+/// display roles fall back to [`SEMIBOLD`] or proportional.
+pub const DISPLAY: &str = "display";
+
 /// A font family the app uses, beyond what its own faces imply.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
